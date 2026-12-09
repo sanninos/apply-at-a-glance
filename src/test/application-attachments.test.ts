@@ -3,23 +3,14 @@ import {
   applicationCvMime,
   applicationCvPath,
   formatApplicationCvSize,
-  guestApplicationIds,
-  hasGuestApplication,
-  rememberGuestApplication,
+  resolveReusableApplicationCv,
+  reusableApplicationCv,
   safeApplicationCvName,
   validateApplicationCv,
 } from "@/lib/application-attachments";
 
 function file(name: string, size = 1024, type = "") {
   return { name, size, type };
-}
-
-function memoryStorage() {
-  const values = new Map<string, string>();
-  return {
-    getItem: (key: string) => values.get(key) ?? null,
-    setItem: (key: string, value: string) => { values.set(key, value); },
-  };
 }
 
 describe("application CV files", () => {
@@ -38,10 +29,9 @@ describe("application CV files", () => {
     expect(applicationCvMime(file("cv.pdf"))).toBe("application/pdf");
   });
 
-  it("creates safe private paths for guests and accounts", () => {
+  it("creates safe private paths for accounts", () => {
     const id = "11111111-1111-4111-8111-111111111111";
-    expect(applicationCvPath({ userId: null, applicationId: id, fileName: "Mi currículum final.pdf" })).toBe(`guest/${id}/Mi-curriculum-final.pdf`);
-    expect(applicationCvPath({ userId: "user-1", applicationId: id, fileName: "cv.doc" })).toBe(`users/user-1/${id}/cv.doc`);
+    expect(applicationCvPath({ userId: "user-1", applicationId: id, fileName: "Mi currículum final.pdf" })).toBe(`users/user-1/${id}/Mi-curriculum-final.pdf`);
     expect(safeApplicationCvName("../../CV.pdf")).toBe("CV.pdf");
   });
 
@@ -51,20 +41,18 @@ describe("application CV files", () => {
   });
 });
 
-describe("guest application receipt", () => {
-  it("remembers only submitted offers on this device", () => {
-    const storage = memoryStorage();
-    expect(hasGuestApplication(12, storage)).toBe(false);
-    rememberGuestApplication(12, storage);
-    rememberGuestApplication(12, storage);
-    rememberGuestApplication(20, storage);
-    expect(hasGuestApplication(12, storage)).toBe(true);
-    expect(guestApplicationIds(storage)).toEqual([12, 20]);
+describe("previous application CV", () => {
+  const previous = { path: "users/user-1/application-1/cv.pdf", name: "cv.pdf" };
+  it("offers the latest attached file by its original name", () => {
+    expect(reusableApplicationCv({ cv_file_path: previous.path, cv_file_name: previous.name })).toEqual(previous);
+    expect(reusableApplicationCv({ cv_file_path: null, cv_file_name: null })).toBeNull();
   });
-
-  it("ignores corrupted local data", () => {
-    const storage = memoryStorage();
-    storage.setItem("urujobs:guest-applications:v1", "not-json");
-    expect(guestApplicationIds(storage)).toEqual([]);
+  it("reuses the previous file when no replacement was chosen", () => {
+    expect(resolveReusableApplicationCv(previous, null, true)).toEqual(previous);
+  });
+  it("lets the applicant omit or replace the previous file", () => {
+    const replacement = file("nuevo.pdf") as unknown as File;
+    expect(resolveReusableApplicationCv(previous, null, false)).toBeNull();
+    expect(resolveReusableApplicationCv(previous, replacement, true)).toBeNull();
   });
 });

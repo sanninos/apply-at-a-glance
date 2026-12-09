@@ -53,31 +53,16 @@ export function applicationCvPath(input: { userId: string | null; applicationId:
     : `guest/${input.applicationId}/${fileName}`;
 }
 
-const GUEST_APPLICATIONS_KEY = "urujobs:guest-applications:v1";
+export type ReusableApplicationCv = { path: string; name: string };
 
-type GuestStorage = Pick<Storage, "getItem" | "setItem">;
-
-function browserStorage(): Storage | null {
-  if (typeof window === "undefined") return null;
-  try { return window.localStorage; } catch { return null; }
+export function reusableApplicationCv(row: { cv_file_path: string | null; cv_file_name: string | null } | null | undefined): ReusableApplicationCv | null {
+  const path = row?.cv_file_path?.trim();
+  if (!path) return null;
+  const name = row?.cv_file_name?.trim() || path.split('/').pop() || 'Curriculum.pdf';
+  return { path, name };
 }
 
-export function guestApplicationIds(storage: Pick<Storage, "getItem"> | null = browserStorage()): number[] {
-  if (!storage) return [];
-  try {
-    const parsed: unknown = JSON.parse(storage.getItem(GUEST_APPLICATIONS_KEY) ?? "[]");
-    if (!Array.isArray(parsed)) return [];
-    return [...new Set(parsed.filter((id): id is number => Number.isSafeInteger(id) && Number(id) > 0))].slice(-200);
-  } catch { return []; }
-}
-
-export function hasGuestApplication(jobId: number, storage?: Pick<Storage, "getItem"> | null): boolean {
-  return guestApplicationIds(storage).includes(jobId);
-}
-
-export function rememberGuestApplication(jobId: number, storage: GuestStorage | null = browserStorage()): void {
-  if (!storage || !Number.isSafeInteger(jobId) || jobId <= 0) return;
-  try {
-    storage.setItem(GUEST_APPLICATIONS_KEY, JSON.stringify([...guestApplicationIds(storage).filter((id) => id !== jobId), jobId].slice(-200)));
-  } catch { /* A blocked local store must not undo a successful application. */ }
+/** A newly selected file wins; otherwise the previous file is reused only with consent. */
+export function resolveReusableApplicationCv(previous: ReusableApplicationCv | null, selectedFile: File | null, usePrevious: boolean) {
+  return !selectedFile && usePrevious ? previous : null;
 }

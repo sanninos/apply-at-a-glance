@@ -180,6 +180,7 @@ body:has(.access-screen) { background: var(--muted); }
 .access-brand h1 { font-size: 32px; font-weight: 850; letter-spacing: 0; color: var(--access-blue); }
 .access-google, .access-submit { width: 100%; height: 56px; border-radius: 999px; background: var(--background); color: var(--employment-blue); font-size: 16px; font-weight: 650; box-shadow: none; border: 1.5px solid var(--border); }
 .access-google svg { width: 24px; height: 24px; margin-right: 4px; }
+.access-anonymous-note { margin: 0 4px 18px; padding: 12px 14px; border-radius: 16px; background: var(--employment-surface); color: var(--muted-foreground); font-size: 13px; line-height: 1.45; text-align: center; }
 .google-blue { fill: var(--google-blue); }.google-green { fill: var(--google-green); }.google-yellow { fill: var(--google-yellow); }.google-red { fill: var(--google-red); }
 .access-divider { display: flex; align-items: center; gap: 14px; margin: 23px 0; font-size: 14px; color: var(--muted-foreground); }
 .access-divider span { height: 1px; flex: 1; background: var(--border); }

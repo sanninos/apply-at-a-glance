@@ -65,3 +65,5 @@
 - [x] Permitir postulaciones de invitados sin correo ni nombre, con CV privado opcional visible para la empresa dueña; RLS y flujo móvil con red simulada verificados, sin crear postulaciones reales de prueba.
 - [x] Modernizar el selector de currículum de la postulación y validar PDF/DOC/DOCX de hasta 5 MB; móvil, escritorio, tema oscuro y archivo inválido verificados.
 - [x] Quitar «Mensaje para la empresa», «Correo electrónico» y «Nombre» del formulario; envíos con y sin CV verificados en el navegador.
+- [ ] Crear y reutilizar una cuenta anónima de Supabase al postularse o guardar la primera oferta, sin datos personales y persistente en el teléfono.
+- [ ] Mostrar el último CV adjunto de la cuenta en nuevas postulaciones y permitir conservarlo, quitarlo o reemplazarlo.

@@ -8,6 +8,7 @@ import { useAccess } from '@/components/access-provider';
 import { accessSchema, registrationSchema } from '@/lib/access-validation';
 import { DEFAULT_EMPLOYER_LOGO } from '@/lib/job-branding';
 import { hasNativeGoogle, nativeGoogleError, signInWithNativeGoogle } from '@/lib/native-google';
+import { isAnonymousUser } from '@/lib/anonymous-access';
 
 // Shared access form: rendered full screen at /auth (OAuth and recovery callbacks
 // land here) and inside the floating access dialog elsewhere in the app.
@@ -15,6 +16,7 @@ export function AccessPanel({ onClose, embedded = false }: { onClose?: () => voi
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { user, ready } = useAccess();
+  const anonymous = isAnonymousUser(user);
   const [mode, setMode] = useState<'register' | 'login' | 'forgot'>('register');
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -23,7 +25,7 @@ export function AccessPanel({ onClose, embedded = false }: { onClose?: () => voi
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const profile = useQuery({ queryKey: ['access-profile', user?.id], enabled: ready && Boolean(user), queryFn: async () => {
+  const profile = useQuery({ queryKey: ['access-profile', user?.id], enabled: ready && Boolean(user) && !anonymous, queryFn: async () => {
     if (!user) return null;
     const { data, error } = await supabase.from('profiles').select('full_name').eq('id', user.id).single();
     if (error) throw error;
@@ -41,9 +43,17 @@ export function AccessPanel({ onClose, embedded = false }: { onClose?: () => voi
         setNotice('Si existe una cuenta con ese correo, recibirás un enlace para cambiar tu contraseña.');
       } else if (mode === 'register') {
         const values = registrationSchema.parse({ fullName, email, password });
-        const { data, error } = await supabase.auth.signUp({ email: values.email, password: values.password, options: { data: { full_name: values.fullName }, emailRedirectTo: `${window.location.origin}/auth` } });
-        if (error) throw error;
-        setNotice(data.session ? 'Tu cuenta se creó correctamente.' : 'Revisá tu correo para confirmar tu cuenta antes de ingresar.');
+        if (anonymous && user) {
+          const { error } = await supabase.auth.updateUser({ email: values.email, password: values.password, data: { full_name: values.fullName } });
+          if (error) throw error;
+          const { error: profileError } = await supabase.from('profiles').update({ full_name: values.fullName }).eq('id', user.id);
+          if (profileError) throw profileError;
+          setNotice('Revisá tu correo para confirmar tu cuenta y conservar los datos de este teléfono.');
+        } else {
+          const { data, error } = await supabase.auth.signUp({ email: values.email, password: values.password, options: { data: { full_name: values.fullName }, emailRedirectTo: `${window.location.origin}/auth` } });
+          if (error) throw error;
+          setNotice(data.session ? 'Tu cuenta se creó correctamente.' : 'Revisá tu correo para confirmar tu cuenta antes de ingresar.');
+        }
       } else {
         const { error } = await supabase.auth.signInWithPassword(accessSchema.parse({ email, password }));
         if (error) throw error;
@@ -61,7 +71,10 @@ export function AccessPanel({ onClose, embedded = false }: { onClose?: () => voi
       finally { setBusy(false); }
       return;
     }
-    const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: `${window.location.origin}/auth` } });
+    const options = { redirectTo: `${window.location.origin}/auth` };
+    const { error } = anonymous
+      ? await supabase.auth.linkIdentity({ provider: 'google', options })
+      : await supabase.auth.signInWithOAuth({ provider: 'google', options });
     if (error) { setError(`No pudimos iniciar el ingreso con Google. (${error.message})`); setBusy(false); }
   }
   async function signOut() {
@@ -75,12 +88,13 @@ export function AccessPanel({ onClose, embedded = false }: { onClose?: () => voi
     {onClose && <Button variant="ghost" size="icon" className="access-close" aria-label="Cerrar" onClick={onClose}><X /></Button>}
     <div className="access-content">
       <div className="access-brand"><img src={DEFAULT_EMPLOYER_LOGO} alt="Bandera de Uruguay" /><h1>URUJOBS</h1></div>
-      {ready && user ? <section className="access-account">
+      {ready && user && !anonymous ? <section className="access-account">
         <CheckCircle2 className="access-account-icon" /><h2>{profile.data?.full_name || user.user_metadata?.['full_name'] || 'Mi cuenta'}</h2><p>{user.email}</p>
         {profile.isError && <p role="alert">No pudimos cargar tu nombre de perfil.</p>}{notice && <p role="status">{notice}</p>}
         <Button className="access-submit" variant="outline" onClick={() => navigate({ to: '/' })}>Ver empleos</Button>
         <Button variant="ghost" disabled={busy} onClick={signOut}><LogOut /> Cerrar sesión</Button>
       </section> : <>
+        {anonymous && <p className="access-anonymous-note">Ya tenés una cuenta anónima en este teléfono. Ingresá o registrate para conservar tus datos en otros dispositivos.</p>}
         <Button variant="outline" className="access-google" disabled={busy || !ready} onClick={google}>
           <svg viewBox="0 0 24 24" aria-hidden="true" className="google-mark"><path className="google-blue" d="M22 12.2c0-.7-.1-1.4-.2-2.2H12v4h5.6c-.3 1.2-.9 2.1-1.9 2.7v2.5h3.2c1.9-1.8 3.1-4.1 3.1-7Z"/><path className="google-green" d="M12 22c2.7 0 5-.9 6.9-2.8l-3.2-2.5c-1 .7-2.2 1-3.7 1-2.7 0-4.9-1.8-5.7-4.2H3v2.6C4.8 19.6 8.1 22 12 22Z"/><path className="google-yellow" d="M6.3 13.5a6 6 0 0 1 0-3V7.9H3a10 10 0 0 0 0 8.2Z"/><path className="google-red" d="M12 6.3c1.6 0 2.9.5 4 1.6l3-3C17.1 3.1 14.8 2 12 2 8.1 2 4.8 4.4 3 7.9l3.3 2.6C7.1 8.1 9.3 6.3 12 6.3Z"/></svg>Continúa con Google
         </Button>
@@ -98,7 +112,7 @@ export function AccessPanel({ onClose, embedded = false }: { onClose?: () => voi
           <Button type="submit" variant="outline" className="access-submit" disabled={busy || !ready}>{busy && <LoaderCircle className="animate-spin" />}{mode === 'register' ? 'Registrarse' : mode === 'login' ? 'Ingresar' : 'Enviar enlace'}</Button>
         </form>
       </>}
-      {error && user && <p className="access-error" role="alert">{error}</p>}
+      {error && user && !anonymous && <p className="access-error" role="alert">{error}</p>}
     </div>
   </>;
 }

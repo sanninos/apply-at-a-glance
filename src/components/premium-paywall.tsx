@@ -5,6 +5,7 @@ import { useAccess } from '@/components/access-provider';
 import { useAccessDialog } from '@/components/access-dialog';
 import { useSubscription } from '@/components/subscription-provider';
 import { loadProPlans, purchaseErrorMessage, type PaywallPlan, type ProPlan, type PurchaseOutcome } from '@/lib/revenuecat';
+import { isAnonymousUser } from '@/lib/anonymous-access';
 
 type Message = { ok: boolean; text: string } | null;
 
@@ -68,7 +69,7 @@ export function PremiumPaywall({ onClose }: { onClose: () => void }) {
   function start(chosen: PaywallPlan) {
     const plan = plans?.find(candidate => candidate.id === chosen.id);
     if (!plan) return;
-    if (!user) {
+    if (!user || isAnonymousUser(user)) {
       setMessage({ ok: false, text: 'Ingresá o registrate para suscribirte.' });
       openAccess();
       return;

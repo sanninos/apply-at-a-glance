@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import { Drawer, DrawerContent, DrawerTitle } from '@/components/ui/drawer';
 import { AccessPanel } from '@/components/access-panel';
 import { useAccess } from '@/components/access-provider';
+import { isAnonymousUser } from '@/lib/anonymous-access';
 
 const AccessDialogContext = createContext<{ open: () => void }>({ open: () => {} });
 export const useAccessDialog = () => useContext(AccessDialogContext);
@@ -12,7 +13,7 @@ export function AccessDialogProvider({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const { user, ready } = useAccess();
   useEffect(() => {
-    if (open && ready && user) setOpen(false);
+    if (open && ready && user && !isAnonymousUser(user)) setOpen(false);
   }, [open, ready, user]);
   return <AccessDialogContext.Provider value={{ open: () => setOpen(true) }}>
     {children}

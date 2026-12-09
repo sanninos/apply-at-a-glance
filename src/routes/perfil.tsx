@@ -12,6 +12,7 @@ import { AccountDeletion } from '@/components/account-deletion';
 import { SubscriptionCard } from '@/components/subscription-card';
 import { useSubscription } from '@/components/subscription-provider';
 import { activeSearchDaysLeft, activeSearchUntil, isActiveSearch } from '@/lib/active-search';
+import { isAnonymousUser } from '@/lib/anonymous-access';
 
 export const Route = createFileRoute('/perfil')({
   head: () => ({ meta: [
@@ -40,6 +41,7 @@ function ProfileBlock({ title, subtitle, children, className = '' }: { title: st
 
 function ProfileScreen() {
   const { user, ready } = useAccess();
+  const anonymous = isAnonymousUser(user);
   const { open: openAccess } = useAccessDialog();
   const subscription = useSubscription();
   const queryClient = useQueryClient();
@@ -98,11 +100,11 @@ function ProfileScreen() {
       <div className="profile-account-row">
         <span className="profile-icon-tile"><UserCircle /></span>
         <div className="profile-account-copy">
-          {user ? <>{fullName && <strong>{fullName}</strong>}<span className="profile-email">{user.email}</span><p>Sesión iniciada</p></> : <><strong>{ready ? 'Tu cuenta Urujobs' : 'Cargando tu cuenta…'}</strong><p>{ready ? 'Sin sesión iniciada' : ' '}</p></>}
+          {user ? anonymous ? <><strong>Cuenta de este teléfono</strong><p>Sesión anónima · tus datos quedan en este dispositivo</p></> : <>{fullName && <strong>{fullName}</strong>}<span className="profile-email">{user.email}</span><p>Sesión iniciada</p></> : <><strong>{ready ? 'Tu cuenta Urujobs' : 'Cargando tu cuenta…'}</strong><p>{ready ? 'Sin sesión iniciada' : ' '}</p></>}
         </div>
       </div>
       {profile.isError && <p className="profile-error" role="alert">No pudimos cargar el nombre de tu perfil.</p>}
-      {!user && ready && <Button variant="outline" className="profile-login" onClick={openAccess}>Ingresar o registrarse<ChevronRight /></Button>}
+      {((!user && ready) || anonymous) && <Button variant="outline" className="profile-login" onClick={openAccess}>Ingresar o registrarse<ChevronRight /></Button>}
     </ProfileBlock>
     {user && <ProfileBlock title="TIPO DE CUENTA" subtitle="Elegí cómo usás Urujobs">
       <div className="profile-account-type" role="radiogroup" aria-label="Tipo de cuenta">
@@ -164,7 +166,7 @@ function ProfileScreen() {
     </ProfileBlock>
     <div className="profile-footer-actions">
       <Button variant="outline" className="profile-tutorial" disabled title="Repetir tutorial: próximamente"><GraduationCap /><span>Repetir tutorial<small>Próximamente</small></span></Button>
-      <Button variant="outline" className="profile-signout" disabled={!user || busy} onClick={signOut}><LogOut />{busy ? 'Cerrando sesión…' : 'Cerrar sesión'}</Button>
+      {user && !anonymous && <Button variant="outline" className="profile-signout" disabled={busy} onClick={signOut}><LogOut />{busy ? 'Cerrando sesión…' : 'Cerrar sesión'}</Button>}
     </div>
     {error && <p className="profile-error" role="alert">{error}</p>}
     <AppBottomNav active="perfil" />

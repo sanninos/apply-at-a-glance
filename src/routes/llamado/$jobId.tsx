@@ -25,7 +25,6 @@ import { SimilarJobs } from '@/components/similar-jobs';
 import { markJobViewed } from '@/lib/new-job-offers';
 import { jobShareText, whatsappShareUrl } from '@/lib/share-job';
 import { JobApplicationDialog } from '@/components/job-application-dialog';
-import { hasGuestApplication } from '@/lib/application-attachments';
 
 export const Route = createFileRoute("/llamado/$jobId")({
   loader: ({ params, context }) =>
@@ -86,13 +85,10 @@ function JobDetail() {
   const { user, ready } = useAccess();
   const { jobId } = Route.useParams();
   const { data: job } = useSuspenseQuery(jobQueryOptions(Number(jobId)));
-  const [guestApplied, setGuestApplied] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
   useEffect(() => {
     if (ready) markJobViewed(Number(jobId), user?.id || null);
   }, [jobId, ready, user?.id]);
-  useEffect(() => {
-    if (ready) setGuestApplied(!user && hasGuestApplication(Number(jobId)));
-  }, [jobId, ready, user]);
   const savedOffer = useSavedOffer(Number(jobId));
   const saveLabel = savedOffer.saved ? 'Quitar de guardadas' : 'Guardar';
   const [shareNote, setShareNote] = useState("");
@@ -319,11 +315,11 @@ function JobDetail() {
               <Bookmark className={savedOffer.saved ? 'size-5 fill-current' : 'size-5'} />
             </Button>
             <button
-              disabled={cerrado || !ready || status != null || guestApplied}
+              disabled={cerrado || !ready || status != null || submitted}
               onClick={apply}
               className="flex-1 h-12 rounded-2xl bg-primary text-primary-foreground font-semibold shadow-md disabled:opacity-50"
             >
-              {cerrado ? "Llamado cerrado" : status ? `Postulado · ${status.label}` : guestApplied ? "Postulación enviada" : "Postularme"}
+              {cerrado ? "Llamado cerrado" : status ? `Postulado · ${status.label}` : submitted ? "Postulación enviada" : "Postularme"}
             </button>
           </div>
           {savedOffer.error && <p className="text-sm text-destructive" role="alert">{savedOffer.error}</p>}
@@ -333,7 +329,7 @@ function JobDetail() {
           jobTitle={job.titulo ?? "Oferta laboral"}
           open={confirmOpen}
           onOpenChange={setConfirmOpen}
-          onApplied={() => { if (!user) setGuestApplied(true); }}
+          onApplied={() => setSubmitted(true)}
         />
       </div>
     </div>

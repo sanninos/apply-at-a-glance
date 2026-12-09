@@ -62,5 +62,6 @@
 - [x] Menú inferior: renombrar «Avanzado» a «Explorar» (mismo icono, mismo destino /alertas y mismo contador); 4 pruebas actualizadas, 156 en total, build OK.
 - [x] Google Analytics: medir visitas por pantalla
 - [x] Llamados públicos en pantalla propia
-- [ ] Permitir postulaciones de invitados con correo obligatorio, nombre opcional y CV privado opcional, visibles para la empresa dueña.
-- [ ] Modernizar el selector de currículum de la postulación y validar PDF/DOC/DOCX de hasta 5 MB.
+- [x] Permitir postulaciones de invitados sin correo ni nombre, con CV privado opcional visible para la empresa dueña; RLS y flujo móvil con red simulada verificados, sin crear postulaciones reales de prueba.
+- [x] Modernizar el selector de currículum de la postulación y validar PDF/DOC/DOCX de hasta 5 MB; móvil, escritorio, tema oscuro y archivo inválido verificados.
+- [x] Quitar «Mensaje para la empresa», «Correo electrónico» y «Nombre» del formulario; envíos con y sin CV verificados en el navegador.

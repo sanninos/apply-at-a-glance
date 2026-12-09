@@ -897,3 +897,54 @@ nav .employment-nav-item, .employment-nav .employment-nav-item { position: relat
 }
 
 .employment-tabs a.employment-tab { display: inline-flex; align-items: center; justify-content: center; gap: .375rem; white-space: nowrap; text-decoration: none; }
+
+/* Application: a focused mobile form with a clear, private CV attachment. */
+.application-dialog { width: calc(100% - 24px); max-width: 460px; max-height: calc(100dvh - 32px); overflow-y: auto; overscroll-behavior: contain; gap: 0; padding: 0; border-radius: 26px; border-color: var(--employment-card-border); background: var(--background); }
+.application-dialog-header { padding: 24px 24px 18px; text-align: left; background: var(--employment-surface); border-bottom: 1px solid var(--border); }
+.application-dialog-header > [data-slot="dialog-title"], .application-dialog-header > h2 { font-size: 22px; line-height: 1.2; letter-spacing: 0; }
+.application-dialog-kicker { color: var(--employment-blue); font-size: 10px; line-height: 1.4; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.application-dialog-header > [data-slot="dialog-description"], .application-dialog-header > p { color: var(--muted-foreground); font-size: 13px; line-height: 1.45; }
+.application-form { display: grid; gap: 16px; padding: 18px 24px 22px; }
+.application-attachment { display: grid; gap: 12px; padding: 15px; border: 1px solid var(--employment-card-border); border-radius: 19px; background: var(--employment-surface); }
+.application-attachment-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.application-attachment-heading h3 { margin: 0; color: var(--foreground); font-size: 14px; font-weight: 750; }
+.application-attachment-heading p { margin: 3px 0 0; color: var(--muted-foreground); font-size: 11px; line-height: 1.4; }
+.application-attachment-heading > span { flex-shrink: 0; padding: 3px 8px; border-radius: 999px; background: var(--card); color: var(--muted-foreground); font-size: 9px; font-weight: 700; }
+.application-cv-input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+.application-cv-dropzone { width: 100%; min-height: 132px; display: grid; place-items: center; align-content: center; gap: 7px; padding: 18px 12px; border: 1.5px dashed color-mix(in oklab, var(--employment-blue) 42%, var(--border)); border-radius: 15px; background: var(--card); color: var(--foreground); cursor: pointer; transition: border-color .18s ease, background .18s ease, transform .18s ease; }
+.application-cv-dropzone:hover, .application-cv-dropzone.is-dragging { border-color: var(--employment-blue); background: color-mix(in oklab, var(--employment-blue) 6%, var(--card)); }
+.application-cv-dropzone.is-dragging { transform: scale(.99); }
+.application-cv-dropzone > strong { font-size: 12px; line-height: 1.4; }
+.application-cv-dropzone > span:last-child { color: var(--muted-foreground); font-size: 10px; }
+.application-cv-upload-icon, .application-cv-file-icon { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 13px; background: color-mix(in oklab, var(--employment-blue) 11%, var(--card)); color: var(--employment-blue); }
+.application-cv-upload-icon { border-radius: 999px; margin-bottom: 2px; }
+.application-cv-upload-icon svg, .application-cv-file-icon svg { width: 22px; height: 22px; }
+.application-cv-selected, .application-cv-stored { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 10px; padding: 12px; border: 1px solid color-mix(in oklab, var(--success) 28%, var(--border)); border-radius: 15px; background: var(--card); }
+.application-cv-file-copy { min-width: 0; display: grid; gap: 4px; }
+.application-cv-file-copy strong { overflow: hidden; color: var(--foreground); font-size: 12px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.application-cv-file-copy span { color: var(--muted-foreground); font-size: 10px; line-height: 1.4; }
+.application-cv-check { width: 23px; height: 23px; display: grid; place-items: center; border-radius: 999px; background: color-mix(in oklab, var(--success) 15%, var(--card)); color: var(--success); }
+.application-cv-check svg { width: 14px; height: 14px; }
+.application-cv-remove { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 999px; color: var(--muted-foreground); cursor: pointer; }
+.application-cv-remove:hover { background: var(--muted); color: var(--foreground); }
+.application-cv-remove svg { width: 16px; height: 16px; }
+.application-cv-other { grid-column: 1 / -1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 34px; margin-top: 2px; border-top: 1px solid var(--border); color: var(--employment-blue); font-size: 11px; font-weight: 700; cursor: pointer; }
+.application-cv-other svg { width: 14px; height: 14px; }
+.application-cv-loading { min-height: 90px; display: flex; align-items: center; justify-content: center; gap: 9px; border-radius: 15px; background: var(--card); color: var(--muted-foreground); font-size: 12px; }
+.application-cv-loading svg { width: 18px; height: 18px; animation: application-spin 1s linear infinite; }
+@keyframes application-spin { to { transform: rotate(360deg); } }
+.application-cv-error, .application-submit-error { margin: 0; color: var(--destructive); font-size: 11px; line-height: 1.45; }
+.application-cv-privacy { display: flex; align-items: center; justify-content: center; gap: 5px; margin: 0; color: var(--muted-foreground); font-size: 10px; line-height: 1.4; }
+.application-cv-privacy svg { width: 12px; height: 12px; flex-shrink: 0; }
+.application-edit-cv { margin-top: -9px; color: var(--employment-blue); font-size: 11px; font-weight: 650; text-align: center; text-decoration: underline; }
+.application-submit-error { padding: 10px 12px; border-radius: 12px; background: color-mix(in oklab, var(--destructive) 8%, var(--card)); }
+.application-dialog-footer { position: sticky; bottom: 0; display: grid; grid-template-columns: 1fr 1.35fr; gap: 10px; padding-top: 4px; background: var(--background); }
+.application-dialog-footer button { height: 46px; margin: 0; border-radius: 13px; font-size: 12px; font-weight: 700; }
+@media (max-width: 480px) {
+  .application-dialog-header { padding: 21px 19px 15px; }
+  .application-form { padding: 16px 18px 18px; }
+  .application-dialog { max-height: calc(100dvh - 20px); }
+  .application-cv-selected, .application-cv-stored { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .application-cv-selected .application-cv-check, .application-cv-stored .application-cv-check { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .application-cv-dropzone { transition: none; } .application-cv-loading svg { animation: none; } }

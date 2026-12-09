@@ -1,8 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { trackEvent } from "@/lib/analytics";
 import { useAccess } from "@/components/access-provider";
-import { useAccessDialog } from "@/components/access-dialog";
-import { useSuspenseQuery, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useSuspenseQuery, useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import {
   ArrowLeft,
@@ -25,9 +23,9 @@ import { useSavedOffer } from '@/hooks/use-saved-offer';
 import { Button } from '@/components/ui/button';
 import { SimilarJobs } from '@/components/similar-jobs';
 import { markJobViewed } from '@/lib/new-job-offers';
-import { APPLICATION_MESSAGE_MAX, jobShareText, whatsappShareUrl } from '@/lib/share-job';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Textarea } from '@/components/ui/textarea';
+import { jobShareText, whatsappShareUrl } from '@/lib/share-job';
+import { JobApplicationDialog } from '@/components/job-application-dialog';
+import { hasGuestApplication } from '@/lib/application-attachments';
 
 export const Route = createFileRoute("/llamado/$jobId")({
   loader: ({ params, context }) =>
@@ -86,17 +84,17 @@ function formatSalario(salario: number | null): string {
 
 function JobDetail() {
   const { user, ready } = useAccess();
-  const { open: openAccess } = useAccessDialog();
   const { jobId } = Route.useParams();
   const { data: job } = useSuspenseQuery(jobQueryOptions(Number(jobId)));
+  const [guestApplied, setGuestApplied] = useState(false);
   useEffect(() => {
     if (ready) markJobViewed(Number(jobId), user?.id || null);
   }, [jobId, ready, user?.id]);
-  const queryClient = useQueryClient();
+  useEffect(() => {
+    if (ready) setGuestApplied(!user && hasGuestApplication(Number(jobId)));
+  }, [jobId, ready, user]);
   const savedOffer = useSavedOffer(Number(jobId));
   const saveLabel = savedOffer.saved ? 'Quitar de guardadas' : 'Guardar';
-  const [busy, setBusy] = useState(false);
-  const [applyError, setApplyError] = useState("");
   const [shareNote, setShareNote] = useState("");
   const navigate = useNavigate();
   const existing = useQuery({
@@ -114,49 +112,8 @@ function JobDetail() {
   });
   const status = existing.data ? applicationStatus(existing.data.estado) : null;
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const [mensaje, setMensaje] = useState("");
-  const cv = useQuery({
-    queryKey: ["curriculum-snapshot", user?.id],
-    enabled: confirmOpen && Boolean(user),
-    queryFn: async () => {
-      const { data, error } = await supabase.from("curriculums").select("*").eq("user_id", user!.id).maybeSingle();
-      if (error) throw error;
-      return data;
-    },
-  });
   function apply() {
-    if (!user) {
-      openAccess();
-      return;
-    }
-    setApplyError("");
     setConfirmOpen(true);
-  }
-  async function confirmApply() {
-    if (!user) return;
-    setBusy(true);
-    setApplyError("");
-    let snapshot = cv.data ?? null;
-    if (!cv.isSuccess) {
-      const res = await supabase.from("curriculums").select("*").eq("user_id", user.id).maybeSingle();
-      snapshot = res.data ?? null;
-    }
-    if (snapshot) {
-      const { id: _id, user_id: _u, created_at: _c, ...rest } = snapshot as Record<string, unknown>;
-      snapshot = rest as typeof snapshot;
-    }
-    const text = mensaje.trim().slice(0, APPLICATION_MESSAGE_MAX);
-    const { error } = await (supabase.from("postulaciones") as any)
-      .upsert({ user_id: user.id, job_id: Number(jobId), mensaje: text || null, cv_snapshot: snapshot }, { onConflict: "user_id,job_id", ignoreDuplicates: true });
-    setBusy(false);
-    setConfirmOpen(false);
-    if (error) {
-      setApplyError("No pudimos registrar tu postulación. Intentá nuevamente.");
-      return;
-    }
-    trackEvent("postulacion", { job_id: Number(jobId), con_cv: Boolean(snapshot), con_mensaje: Boolean(text) });
-    void queryClient.invalidateQueries({ queryKey: ["application", jobId] });
-    void queryClient.invalidateQueries({ queryKey: ["applications", user.id] });
   }
 
   function flash(message: string) {
@@ -362,35 +319,22 @@ function JobDetail() {
               <Bookmark className={savedOffer.saved ? 'size-5 fill-current' : 'size-5'} />
             </Button>
             <button
-              disabled={cerrado || !ready || busy || status != null}
-              onClick={() => void apply()}
+              disabled={cerrado || !ready || status != null || guestApplied}
+              onClick={apply}
               className="flex-1 h-12 rounded-2xl bg-primary text-primary-foreground font-semibold shadow-md disabled:opacity-50"
             >
-              {cerrado ? "Llamado cerrado" : status ? `Postulado · ${status.label}` : busy ? "Enviando…" : "Postularme"}
+              {cerrado ? "Llamado cerrado" : status ? `Postulado · ${status.label}` : guestApplied ? "Postulación enviada" : "Postularme"}
             </button>
           </div>
-          {applyError && <p className="text-sm text-destructive" role="alert">{applyError}</p>}
-          <Dialog open={confirmOpen} onOpenChange={(o) => !busy && setConfirmOpen(o)}>
-            <DialogContent>
-              <DialogHeader>
-                <DialogTitle>Confirmar postulación</DialogTitle>
-                <DialogDescription>
-                  {cv.isPending ? "Revisando tu currículum…" : cv.data ? "Se adjuntará tu currículum actual de URUJOBS." : "Todavía no cargaste tu currículum: la empresa solo verá tu nombre."}
-                </DialogDescription>
-              </DialogHeader>
-              {!cv.isPending && !cv.data && <Link to="/editar-curriculum" className="text-sm text-primary underline">Completar mi currículum</Link>}
-              <label className="grid gap-1 text-sm">Mensaje para la empresa (opcional)
-                <Textarea value={mensaje} maxLength={APPLICATION_MESSAGE_MAX} rows={4} placeholder="Contá en pocas palabras por qué sos ideal para este puesto." onChange={(e) => setMensaje(e.target.value)} />
-                <span className="text-xs text-muted-foreground text-right">{mensaje.length}/{APPLICATION_MESSAGE_MAX}</span>
-              </label>
-              <DialogFooter>
-                <Button variant="outline" disabled={busy} onClick={() => setConfirmOpen(false)}>Cancelar</Button>
-                <Button disabled={busy || cv.isPending} onClick={() => void confirmApply()}>{busy ? "Enviando…" : "Enviar postulación"}</Button>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
           {savedOffer.error && <p className="text-sm text-destructive" role="alert">{savedOffer.error}</p>}
         </footer>
+        <JobApplicationDialog
+          jobId={Number(jobId)}
+          jobTitle={job.titulo ?? "Oferta laboral"}
+          open={confirmOpen}
+          onOpenChange={setConfirmOpen}
+          onApplied={() => { if (!user) setGuestApplied(true); }}
+        />
       </div>
     </div>
   );

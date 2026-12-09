@@ -689,34 +689,46 @@ export type Database = {
       postulaciones: {
         Row: {
           created_at: string
+          cv_file_name: string | null
+          cv_file_path: string | null
           cv_snapshot: Json | null
           estado: string
+          guest_email: string | null
+          guest_name: string | null
           id: string
           job_id: number
           mensaje: string | null
           updated_at: string
-          user_id: string
+          user_id: string | null
         }
         ComputedFields: never
         Insert: {
           created_at?: string
+          cv_file_name?: string | null
+          cv_file_path?: string | null
           cv_snapshot?: Json | null
           estado?: string
+          guest_email?: string | null
+          guest_name?: string | null
           id?: string
           job_id: number
           mensaje?: string | null
           updated_at?: string
-          user_id: string
+          user_id?: string | null
         }
         Update: {
           created_at?: string
+          cv_file_name?: string | null
+          cv_file_path?: string | null
           cv_snapshot?: Json | null
           estado?: string
+          guest_email?: string | null
+          guest_name?: string | null
           id?: string
           job_id?: number
           mensaje?: string | null
           updated_at?: string
-          user_id?: string
+          user_id?: string | null
         }
         Relationships: [
           {
@@ -735,7 +747,7 @@ export type Database = {
           id: string
           job_id: number
           postulacion_id: string
-          user_id: string
+          user_id: string | null
         }
         ComputedFields: never
         Insert: {
@@ -744,7 +756,7 @@ export type Database = {
           id?: string
           job_id: number
           postulacion_id: string
-          user_id: string
+          user_id?: string | null
         }
         Update: {
           changed_at?: string
@@ -752,7 +764,7 @@ export type Database = {
           id?: string
           job_id?: number
           postulacion_id?: string
-          user_id?: string
+          user_id?: string | null
         }
         Relationships: [
           {
@@ -1149,7 +1161,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: {
           candidato: string
+          contacto_email: string
           created_at: string
+          cv_file_name: string
+          cv_file_path: string
           cv_snapshot: Json
           disponible: boolean
           estado: string

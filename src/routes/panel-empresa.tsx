@@ -1,11 +1,12 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { ChevronLeft } from 'lucide-react';
+import { ChevronLeft, Download, LoaderCircle } from 'lucide-react';
 import { AppBottomNav } from '@/components/app-bottom-nav';
 import { useAccess } from '@/components/access-provider';
 import { useAccessDialog } from '@/components/access-dialog';
 import { supabase } from '@/integrations/supabase/client';
+import { APPLICATION_CV_BUCKET } from '@/lib/application-attachments';
 
 export const Route = createFileRoute('/panel-empresa')({
   head: () => ({ meta: [
@@ -20,7 +21,7 @@ export const Route = createFileRoute('/panel-empresa')({
 });
 
 type Cv = { [k: string]: any };
-type Candidate = { postulacion_id: string; job_id: number; titulo: string | null; candidato: string; estado: string; created_at: string; mensaje: string | null; cv_snapshot: Cv | null; disponible?: boolean };
+type Candidate = { postulacion_id: string; job_id: number; titulo: string | null; candidato: string; estado: string; created_at: string; mensaje: string | null; cv_snapshot: Cv | null; disponible?: boolean; contacto_email: string | null; cv_file_path: string | null; cv_file_name: string | null };
 
 function CvSummary({ cv }: { cv: Cv }) {
   const name = [cv['first_name'], cv['last_name']].filter(Boolean).join(' ') || cv['full_name'];
@@ -47,6 +48,7 @@ function CompanyPanel() {
   const { open } = useAccessDialog();
   const qc = useQueryClient();
   const [error, setError] = useState('');
+  const [cvBusy, setCvBusy] = useState<string | null>(null);
   const key = ['empresa-candidatos', user?.id];
   const list = useQuery({
     queryKey: key,
@@ -62,6 +64,19 @@ function CompanyPanel() {
     const { error } = await (supabase.rpc as any)('empresa_cambiar_estado', { _postulacion_id: id, _estado: estado });
     if (error) { setError('No pudimos cambiar el estado. Intentá nuevamente.'); return; }
     await qc.invalidateQueries({ queryKey: key });
+  }
+  async function downloadCv(candidate: Candidate) {
+    if (!candidate.cv_file_path || cvBusy) return;
+    setError('');
+    setCvBusy(candidate.postulacion_id);
+    const { data, error: signedError } = await supabase.storage.from(APPLICATION_CV_BUCKET).createSignedUrl(candidate.cv_file_path, 60);
+    setCvBusy(null);
+    if (signedError || !data?.signedUrl) { setError('No pudimos abrir el currículum. Intentá nuevamente.'); return; }
+    const link = document.createElement('a');
+    link.href = data.signedUrl;
+    link.target = '_blank';
+    link.rel = 'noopener';
+    link.click();
   }
   const groups = new Map<number, { titulo: string; items: Candidate[] }>();
   for (const c of list.data ?? []) {
@@ -83,8 +98,9 @@ function CompanyPanel() {
       {g.items.map((c) => <div key={c.postulacion_id} className="profile-account-row" style={{ justifyContent: 'space-between' }}>
         <div className="profile-account-copy">
           <strong>{c.candidato}</strong>{c.disponible && <span className="ml-2 rounded-full bg-success/15 px-2 py-0.5 text-xs font-semibold text-success">Disponible ya</span>}<p>Postulado el {new Date(c.created_at).toLocaleDateString('es-UY')}</p>
+          {c.contacto_email && <a href={`mailto:${c.contacto_email}`} className="text-xs text-primary break-all">{c.contacto_email}</a>}
           {c.mensaje && <p className="text-sm italic">“{c.mensaje}”</p>}
-          {c.cv_snapshot ? <details className="text-sm"><summary className="cursor-pointer text-primary">Ver currículum</summary><CvSummary cv={c.cv_snapshot} /></details> : <p className="text-xs text-muted-foreground">Sin currículum adjunto</p>}
+          {c.cv_file_path ? <button type="button" className="inline-flex items-center gap-2 text-sm font-semibold text-primary disabled:opacity-50" disabled={cvBusy === c.postulacion_id} onClick={() => void downloadCv(c)}>{cvBusy === c.postulacion_id ? <LoaderCircle className="animate-spin" /> : <Download />}{c.cv_file_name || 'Descargar currículum'}</button> : c.cv_snapshot ? <details className="text-sm"><summary className="cursor-pointer text-primary">Ver currículum</summary><CvSummary cv={c.cv_snapshot} /></details> : <p className="text-xs text-muted-foreground">Sin currículum adjunto</p>}
         </div>
         <select aria-label={`Estado de ${c.candidato}`} value={c.estado} onChange={(e) => void change(c.postulacion_id, e.target.value)} className="rounded-md border border-input bg-background px-2 py-1 text-sm">
           {ESTADOS.map((s) => <option key={s} value={s} disabled={s === 'Enviada'}>{LABEL[s] ?? s}</option>)}

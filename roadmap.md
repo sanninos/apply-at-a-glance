@@ -67,3 +67,4 @@
 - [x] Quitar «Mensaje para la empresa», «Correo electrónico» y «Nombre» del formulario; envíos con y sin CV verificados en el navegador.
 - [ ] Crear y reutilizar una cuenta anónima de Supabase al postularse o guardar la primera oferta, sin datos personales y persistente en el teléfono.
 - [ ] Mostrar el último CV adjunto de la cuenta en nuevas postulaciones y permitir conservarlo, quitarlo o reemplazarlo.
+- [x] Adaptar el buscador de home a la referencia, con perfil a la izquierda y notificaciones a la derecha; búsqueda, filtros y accesos verificados en móvil, escritorio y tema oscuro; 26 pruebas relacionadas pasan.

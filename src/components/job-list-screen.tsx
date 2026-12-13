@@ -11,7 +11,7 @@ import { HomeJobPosters } from "@/components/home-job-posters";
 import { addRecent, loadRecent, storeRecent } from "@/lib/recent-searches";
 import { positionsQueryOptions } from "@/lib/job-positions-query";
 import { useQuery } from "@tanstack/react-query";
-import { filterJobs, isUrgent, publishedAgo, publishedInLastDaysCount, searchSuggestions, type JobListItem, type JobListMode } from "@/lib/job-list";
+import { filterJobs, isUrgent, publishedAgo, searchSuggestions, type JobListItem, type JobListMode } from "@/lib/job-list";
 import { contractFamiliesIn } from "@/lib/job-contracts";
 import { useEmployerLogo } from "@/hooks/use-employer-logo";
 import { cn } from "@/lib/utils";
@@ -74,9 +74,9 @@ export function JobListScreen({ jobs, variant = "home", categoryTitle }: { jobs:
   }, [shown.length, visible.length]);
   const contracts = contractFamiliesIn(jobs);
   const tabs = [
-    { id: "all" as const, label: "Todas", icon: BriefcaseBusiness, count: `+${publishedInLastDaysCount(jobs)}` },
-    { id: "urgent" as const, label: "Urgentes", icon: Flame, count: undefined },
-    { id: "latest" as const, label: "Últimos", icon: Clock, count: Math.min(36, jobs.length) },
+    { id: "all" as const, label: "Todas", icon: BriefcaseBusiness },
+    { id: "urgent" as const, label: "Urgentes", icon: Flame },
+    { id: "latest" as const, label: "Últimos", icon: Clock },
   ];
   return <main className={cn("employment-screen", isSearch && "search-screen")}>
     <h1 className={categoryTitle ? "position-jobs-title" : "sr-only"}>{categoryTitle || "Empleos en Uruguay"}</h1>
@@ -91,7 +91,7 @@ export function JobListScreen({ jobs, variant = "home", categoryTitle }: { jobs:
         <Button variant="outline" size="icon" className={cn("employment-filter", (department || contract) && "filter-active")} aria-label="Filtrar empleos" title="Filtrar empleos" onClick={() => setFiltersOpen(true)}><SlidersHorizontal /></Button>
       </div>}
       {isHome && <div className="home-browse-row"><div className="employment-tabs" role="tablist" aria-label="Tipo de empleos">
-        {tabs.map(({ id, label, icon: Icon, count }) => <Button key={id} role="tab" aria-selected={!newOnly && mode === id} variant="ghost" className={cn("employment-tab", !newOnly && mode === id && "selected")} onClick={() => { setMode(id); setNewOnlyScope(null); }}><Icon /><span>{label}</span>{count !== undefined && <span className="tab-count">{count}</span>}</Button>)}
+        {tabs.map(({ id, label, icon: Icon }) => <Button key={id} role="tab" aria-selected={!newOnly && mode === id} variant="ghost" className={cn("employment-tab", !newOnly && mode === id && "selected")} onClick={() => { setMode(id); setNewOnlyScope(null); }}><Icon /><span>{label}</span></Button>)}
         <Link to="/llamados-publicos" preload="intent" preloadDelay={0} className="employment-tab"><Landmark /><span>Llamados</span></Link>
       </div><Button variant="outline" size="icon" className={cn("employment-filter home-browse-filter", (department || contract) && "filter-active")} aria-label="Filtrar empleos" title="Filtrar empleos" onClick={() => setFiltersOpen(true)}><SlidersHorizontal /></Button></div>}
     </header>

@@ -329,7 +329,7 @@ function JobDetail() {
               ) : status || submitted ? (
                 <>
                   <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
-                  {status ? `Postulado · ${status.label}` : "Postulación enviada"}
+                  Postulado
                 </>
               ) : (
                 "Postularme"

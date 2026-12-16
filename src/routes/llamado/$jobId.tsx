@@ -315,11 +315,25 @@ function JobDetail() {
               <Bookmark className={savedOffer.saved ? 'size-5 fill-current' : 'size-5'} />
             </Button>
             <button
+              type="button"
               disabled={cerrado || !ready || status != null || submitted}
               onClick={apply}
-              className="flex-1 h-12 rounded-2xl bg-primary text-primary-foreground font-semibold shadow-md disabled:opacity-50"
+              className={
+                status || submitted
+                  ? "detail-applied-button flex-1 h-12 rounded-2xl font-semibold"
+                  : "flex-1 h-12 rounded-2xl bg-primary text-primary-foreground font-semibold shadow-md disabled:opacity-50"
+              }
             >
-              {cerrado ? "Llamado cerrado" : status ? `Postulado · ${status.label}` : submitted ? "Postulación enviada" : "Postularme"}
+              {cerrado ? (
+                "Llamado cerrado"
+              ) : status || submitted ? (
+                <>
+                  <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
+                  {status ? `Postulado · ${status.label}` : "Postulación enviada"}
+                </>
+              ) : (
+                "Postularme"
+              )}
             </button>
           </div>
           {savedOffer.error && <p className="text-sm text-destructive" role="alert">{savedOffer.error}</p>}

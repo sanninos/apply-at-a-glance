@@ -972,3 +972,14 @@ nav .employment-nav-item, .employment-nav .employment-nav-item { position: relat
   .application-cv-selected .application-cv-check, .application-cv-stored .application-cv-check { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .application-cv-dropzone { transition: none; } .application-cv-loading svg { animation: none; } }
+
+.detail-applied-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: color-mix(in oklab, var(--success) 12%, var(--card));
+  color: var(--success);
+  border: 1px solid color-mix(in oklab, var(--success) 42%, var(--card));
+  box-shadow: none;
+}

@@ -140,7 +140,7 @@ export const getRadarJobs = createServerFn({ method: "GET" }).handler(async (): 
   const jobs: RadarJobRow[] = [];
   for (let offset = 0; ; offset += 1000) {
     const { data, error } = await client.from('JobsDetails')
-      .select('id, titulo, Empresa, ubicacion, ciudad, fotoEmpresa, image, latLong')
+      .select('id, titulo, Empresa, ubicacion, ciudad, fotoEmpresa, image, poster, latLong')
       .or('isLlamado.is.null,isLlamado.eq.false').not('latLong', 'is', null).neq('latLong', '')
       .order('id', { ascending: false }).range(offset, offset + 999);
     if (error) throw new Error('No pudimos cargar las ofertas del Radar.');

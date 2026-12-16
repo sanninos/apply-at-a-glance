@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/compone
 import { AppBottomNav } from '@/components/app-bottom-nav';
 import { useEmployerLogo } from '@/hooks/use-employer-logo';
 import { loadRadarMap } from '@/lib/google-map-loader';
+import { createRadarPinElement } from '@/lib/radar-pins';
 import type { RadarJob } from '@/lib/radar-jobs';
 
 export function RadarScreen({ jobs, search, onSearch }: { jobs: RadarJob[]; search: string; onSearch: (value: string) => void }) {
@@ -45,14 +46,20 @@ export function RadarScreen({ jobs, search, onSearch }: { jobs: RadarJob[]; sear
   useEffect(() => {
     const current = map.current;
     if (!ready || !current) return;
-    const tokens = getComputedStyle(document.documentElement);
-    const stroke = tokens.getPropertyValue('--primary').trim();
-    const fill = tokens.getPropertyValue('--card').trim();
-    const icon = `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><circle cx="32" cy="32" r="28" fill="${fill}" stroke="${stroke}" stroke-width="6"/><text x="32" y="42" font-size="30" text-anchor="middle">💼</text></svg>`)}`;
-    const markers = visible.map((job) => {
-      const marker = new google.maps.Marker({ map: current, position: job.position, title: job.titulo || 'Oferta laboral', icon: { url: icon, scaledSize: new google.maps.Size(64, 64) } });
-      marker.addListener('click', () => setSelected(job));
-      return marker;
+    // Every pin shows the company photo, then the offer poster, then the shared
+    // placeholder: the same order the logo on the home cards follows.
+    const pins = visible.map((job) => {
+      const pin = new google.maps.OverlayView();
+      const element = createRadarPinElement(job, () => setSelected(job));
+      pin.onAdd = () => { pin.getPanes()?.overlayMouseTarget?.appendChild(element); };
+      pin.draw = () => {
+        const point = pin.getProjection()?.fromLatLngToContainerPixel(job.position);
+        if (!point) return;
+        element.style.transform = `translate(${point.x}px, ${point.y}px) translate(-50%, -100%)`;
+      };
+      pin.onRemove = () => { element.remove(); };
+      pin.setMap(current);
+      return pin;
     });
     if (visible.length === 1 && visible[0]) { current.setCenter(visible[0].position); current.setZoom(14); }
     else if (visible.length > 1) {
@@ -60,7 +67,7 @@ export function RadarScreen({ jobs, search, onSearch }: { jobs: RadarJob[]; sear
       visible.forEach((job) => bounds.extend(job.position));
       current.fitBounds(bounds, { top: 100, bottom: 200, left: 45, right: 45 });
     }
-    return () => markers.forEach((marker) => { google.maps.event.clearInstanceListeners(marker); marker.setMap(null); });
+    return () => pins.forEach((pin) => pin.setMap(null));
   }, [jobs, search, ready]);
 
   function locate() {
@@ -98,7 +105,7 @@ export function RadarScreen({ jobs, search, onSearch }: { jobs: RadarJob[]; sear
 }
 
 function RadarOffer({ job }: { job: RadarJob }) {
-  const { src, ref, onError } = useEmployerLogo(job.fotoEmpresa || job.image);
+  const { src, ref, onError } = useEmployerLogo(job.fotoEmpresa || job.image, job.poster);
   return <Link to="/llamado/$jobId" params={{ jobId: String(job.id) }} preload="intent" preloadDelay={0} className="radar-offer">
     <div className="job-logo">{src ? <img ref={ref} src={src} onError={onError} alt={job.Empresa || 'Empresa'} /> : <BriefcaseBusiness />}</div>
     <div className="social-summary-copy"><p className="social-summary-title">{job.titulo || 'Oferta de empleo'}</p><p className="social-summary-loc"><span className="location-pin" aria-hidden="true">📍</span><span>{job.ubicacion || job.ciudad || 'Uruguay'}</span></p><p className="social-summary-company">{job.Empresa || 'Empresa'}</p></div>

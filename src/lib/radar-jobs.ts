@@ -6,6 +6,7 @@ export type RadarJobRow = {
   ciudad: string | null;
   fotoEmpresa: string | null;
   image: string | null;
+  poster: string | null;
   latLong: string | null;
 };
 export type RadarJob = RadarJobRow & { position: { lat: number; lng: number } };

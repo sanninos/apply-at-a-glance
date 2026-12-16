@@ -497,6 +497,14 @@ body:has(.radar-screen) { background: var(--muted); }
 .radar-result svg { flex-shrink: 0; color: var(--employment-blue); }
 .radar-result .location-pin { font-size: 16px; }
 
+/* Radar pins: the company photo, or the offer poster, instead of a generic icon */
+.radar-pin { position: absolute; top: 0; left: 0; width: 44px; height: 52px; padding: 0; border: 0; background: transparent; cursor: pointer; display: flex; flex-direction: column; align-items: center; }
+.radar-pin-photo { width: 44px; height: 44px; border-radius: 999px; object-fit: cover; border: 2px solid var(--card); background: var(--card); box-shadow: 0 4px 12px color-mix(in oklab, var(--foreground) 30%, transparent); }
+.radar-pin::after { content: ""; width: 0; height: 0; margin-top: -1px; border-left: 6px solid transparent; border-right: 6px solid transparent; border-top: 8px solid var(--card); filter: drop-shadow(0 2px 2px color-mix(in oklab, var(--foreground) 25%, transparent)); }
+.radar-pin:hover .radar-pin-photo { border-color: var(--employment-yellow); }
+.radar-pin-empty .radar-pin-photo { display: none; }
+.radar-pin-empty::before { content: "💼"; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 999px; border: 2px solid var(--card); background: var(--card); box-shadow: 0 4px 12px color-mix(in oklab, var(--foreground) 30%, transparent); font-size: 22px; }
+
 .applications-screen { max-width: 28rem; min-height: 100dvh; margin: 0 auto; padding: 20px 12px calc(108px + env(safe-area-inset-bottom, 0px)); background: var(--employment-surface); color: var(--primary); font-family: "Segoe UI", system-ui, sans-serif; }
 body:has(.applications-screen) { background: var(--muted); }
 .applications-header { padding: 20px 18px; border: 1px solid var(--border); border-radius: 28px; background: var(--card); box-shadow: var(--employment-shadow); }

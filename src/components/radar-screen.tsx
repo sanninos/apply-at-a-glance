@@ -12,6 +12,9 @@ import { loadRadarMap } from '@/lib/google-map-loader';
 import { createRadarPinElement } from '@/lib/radar-pins';
 import type { RadarJob } from '@/lib/radar-jobs';
 
+// Zoom 14 en Montevideo ≈ 7,8 m/px: en un celular se ven unos 3 km de ancho (~10 km² o algo más).
+const RADAR_ZOOM = 14;
+
 // Coordenadas seguras: acepta números o strings y descarta lo inválido.
 function toLatLng(position: { lat: unknown; lng: unknown } | null | undefined) {
   if (!position) return null;
@@ -46,7 +49,7 @@ export function RadarScreen({ jobs, search, onSearch }: { jobs: RadarJob[]; sear
     loadRadarMap().then(() => {
       if (cancelled || !container.current) return;
       map.current = new google.maps.Map(container.current, {
-        center: { lat: -34.9011, lng: -56.1645 }, zoom: 13, disableDefaultUI: true,
+        center: { lat: -34.9011, lng: -56.1645 }, zoom: RADAR_ZOOM, disableDefaultUI: true,
         clickableIcons: false, gestureHandling: 'greedy',
         styles: [{ featureType: 'poi', stylers: [{ visibility: 'off' }] }],
       });
@@ -88,13 +91,12 @@ export function RadarScreen({ jobs, search, onSearch }: { jobs: RadarJob[]; sear
       return pin;
     });
 
-    if (located.length === 1 && located[0]) {
-      current.setCenter(located[0].latLng);
-      current.setZoom(14);
-    } else if (located.length > 1) {
+    // Zoom fijo (~10 km² visibles): se centra en el grupo de pines sin alejar el mapa.
+    if (located.length > 0) {
       const bounds = new google.maps.LatLngBounds();
       located.forEach(({ latLng }) => bounds.extend(latLng));
-      current.fitBounds(bounds, { top: 100, bottom: 200, left: 45, right: 45 });
+      current.setCenter(bounds.getCenter());
+      current.setZoom(RADAR_ZOOM);
     }
 
     // Si la proyección no estaba lista en el primer draw, se reposiciona al quedar el mapa quieto.
@@ -110,7 +112,7 @@ export function RadarScreen({ jobs, search, onSearch }: { jobs: RadarJob[]; sear
     if (!navigator.geolocation) { setNotice('Este dispositivo no permite obtener tu ubicación.'); return; }
     navigator.geolocation.getCurrentPosition(({ coords }) => {
       map.current?.panTo({ lat: coords.latitude, lng: coords.longitude });
-      map.current?.setZoom(14);
+      map.current?.setZoom(RADAR_ZOOM);
       setNotice('');
     }, () => setNotice('No pudimos obtener tu ubicación. Revisá el permiso de ubicación.'), { timeout: 10000 });
   }

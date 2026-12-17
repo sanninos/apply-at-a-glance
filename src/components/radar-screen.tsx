@@ -14,6 +14,7 @@ import type { RadarJob } from '@/lib/radar-jobs';
 
 // Zoom 14 en Montevideo ≈ 7,8 m/px: en un celular se ven unos 3 km de ancho (~10 km² o algo más).
 const RADAR_ZOOM = 14;
+const MONTEVIDEO = { lat: -34.9011, lng: -56.1645 };
 
 // Coordenadas seguras: acepta números o strings y descarta lo inválido.
 function toLatLng(position: { lat: unknown; lng: unknown } | null | undefined) {
@@ -49,7 +50,7 @@ export function RadarScreen({ jobs, search, onSearch }: { jobs: RadarJob[]; sear
     loadRadarMap().then(() => {
       if (cancelled || !container.current) return;
       map.current = new google.maps.Map(container.current, {
-        center: { lat: -34.9011, lng: -56.1645 }, zoom: RADAR_ZOOM, disableDefaultUI: true,
+        center: MONTEVIDEO, zoom: RADAR_ZOOM, disableDefaultUI: true,
         clickableIcons: false, gestureHandling: 'greedy',
         styles: [{ featureType: 'poi', stylers: [{ visibility: 'off' }] }],
       });
@@ -58,6 +59,22 @@ export function RadarScreen({ jobs, search, onSearch }: { jobs: RadarJob[]; sear
     }).catch((error: unknown) => { if (!cancelled) setMessage(error instanceof Error ? error.message : 'No pudimos cargar el mapa.'); });
     return () => { cancelled = true; map.current = null; setReady(false); };
   }, []);
+
+  // Si el usuario ya autorizó la ubicación, se centra ahí; si no, el mapa queda en Montevideo.
+  // No se pide el permiso automáticamente: eso queda para el botón "Mi ubicación".
+  useEffect(() => {
+    if (!ready || !navigator.geolocation || !navigator.permissions?.query) return;
+    let cancelled = false;
+    navigator.permissions.query({ name: 'geolocation' }).then((status) => {
+      if (cancelled || status.state !== 'granted') return;
+      navigator.geolocation.getCurrentPosition(({ coords }) => {
+        if (cancelled) return;
+        map.current?.setCenter({ lat: coords.latitude, lng: coords.longitude });
+        map.current?.setZoom(RADAR_ZOOM);
+      }, () => { /* sin ubicación: se queda en Montevideo */ }, { timeout: 10000 });
+    }).catch(() => { /* Permissions API no disponible: se queda en Montevideo */ });
+    return () => { cancelled = true; };
+  }, [ready]);
 
   useEffect(() => {
     const current = map.current;
@@ -90,14 +107,6 @@ export function RadarScreen({ jobs, search, onSearch }: { jobs: RadarJob[]; sear
       pin.setMap(current);
       return pin;
     });
-
-    // Zoom fijo (~10 km² visibles): se centra en el grupo de pines sin alejar el mapa.
-    if (located.length > 0) {
-      const bounds = new google.maps.LatLngBounds();
-      located.forEach(({ latLng }) => bounds.extend(latLng));
-      current.setCenter(bounds.getCenter());
-      current.setZoom(RADAR_ZOOM);
-    }
 
     // Si la proyección no estaba lista en el primer draw, se reposiciona al quedar el mapa quieto.
     const idle = google.maps.event.addListenerOnce(current, 'idle', () => pins.forEach((pin) => pin.draw()));

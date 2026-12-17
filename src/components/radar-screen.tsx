@@ -1,7 +1,7 @@
 import { markRadarSeen } from '@/lib/radar-badge';
 /// <reference types="google.maps" />
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { BriefcaseBusiness, ChevronRight, LocateFixed, MapPin, SlidersHorizontal, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -26,6 +26,7 @@ function toLatLng(position: { lat: unknown; lng: unknown } | null | undefined) {
 }
 
 export function RadarScreen({ jobs, search, onSearch }: { jobs: RadarJob[]; search: string; onSearch: (value: string) => void }) {
+  const navigate = useNavigate();
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<google.maps.Map | null>(null);
   const [ready, setReady] = useState(false);
@@ -88,7 +89,10 @@ export function RadarScreen({ jobs, search, onSearch }: { jobs: RadarJob[]; sear
 
     const pins = located.map(({ job, latLng }) => {
       const pin = new google.maps.OverlayView();
-      const element = createRadarPinElement(job, () => setSelected(job));
+      const element = createRadarPinElement(job, () => {
+        markRadarSeen([String(job.id)]);
+        navigate({ to: '/llamado/$jobId', params: { jobId: String(job.id) } });
+      });
       const position = new google.maps.LatLng(latLng.lat, latLng.lng);
 
       // El elemento vive dentro de un pane que Google desplaza al arrastrar el mapa,
@@ -115,7 +119,7 @@ export function RadarScreen({ jobs, search, onSearch }: { jobs: RadarJob[]; sear
       idle.remove();
       pins.forEach((pin) => pin.setMap(null));
     };
-  }, [visible, ready]);
+  }, [visible, ready, navigate]);
 
   function locate() {
     if (!navigator.geolocation) { setNotice('Este dispositivo no permite obtener tu ubicación.'); return; }

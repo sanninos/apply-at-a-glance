@@ -1,6 +1,6 @@
 import { markRadarSeen } from '@/lib/radar-badge';
 /// <reference types="google.maps" />
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { BriefcaseBusiness, ChevronRight, LocateFixed, MapPin, SlidersHorizontal, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -12,6 +12,15 @@ import { loadRadarMap } from '@/lib/google-map-loader';
 import { createRadarPinElement } from '@/lib/radar-pins';
 import type { RadarJob } from '@/lib/radar-jobs';
 
+// Coordenadas seguras: acepta números o strings y descarta lo inválido.
+function toLatLng(position: { lat: unknown; lng: unknown } | null | undefined) {
+  if (!position) return null;
+  const lat = Number(position.lat);
+  const lng = Number(position.lng);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  return { lat, lng };
+}
+
 export function RadarScreen({ jobs, search, onSearch }: { jobs: RadarJob[]; search: string; onSearch: (value: string) => void }) {
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<google.maps.Map | null>(null);
@@ -21,7 +30,11 @@ export function RadarScreen({ jobs, search, onSearch }: { jobs: RadarJob[]; sear
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState<RadarJob | null>(null);
   useEffect(() => { if (selected) markRadarSeen([String(selected.id)]); }, [selected]);
-  const visible = jobs.filter((job) => `${job.titulo || ''} ${job.Empresa || ''} ${job.ubicacion || ''} ${job.ciudad || ''}`.toLocaleLowerCase().includes(search.toLocaleLowerCase()));
+
+  const visible = useMemo(() => {
+    const term = search.toLocaleLowerCase();
+    return jobs.filter((job) => `${job.titulo || ''} ${job.Empresa || ''} ${job.ubicacion || ''} ${job.ciudad || ''}`.toLocaleLowerCase().includes(term));
+  }, [jobs, search]);
 
   useEffect(() => {
     let cancelled = false;
@@ -40,35 +53,58 @@ export function RadarScreen({ jobs, search, onSearch }: { jobs: RadarJob[]; sear
       setReady(true);
       setMessage('');
     }).catch((error: unknown) => { if (!cancelled) setMessage(error instanceof Error ? error.message : 'No pudimos cargar el mapa.'); });
-    return () => { cancelled = true; map.current = null; };
+    return () => { cancelled = true; map.current = null; setReady(false); };
   }, []);
 
   useEffect(() => {
     const current = map.current;
     if (!ready || !current) return;
-    // Every pin shows the company photo, then the offer poster, then the shared
-    // placeholder: the same order the logo on the home cards follows.
-    const pins = visible.map((job) => {
+
+    // Cada pin muestra la foto de la empresa, luego el afiche de la oferta y por
+    // último el placeholder compartido: el mismo orden que el logo de las cards del home.
+    const located = visible
+      .map((job) => ({ job, latLng: toLatLng(job.position as { lat: unknown; lng: unknown }) }))
+      .filter((item): item is { job: RadarJob; latLng: { lat: number; lng: number } } => item.latLng !== null);
+
+    const pins = located.map(({ job, latLng }) => {
       const pin = new google.maps.OverlayView();
       const element = createRadarPinElement(job, () => setSelected(job));
+      const position = new google.maps.LatLng(latLng.lat, latLng.lng);
+
+      // El elemento vive dentro de un pane que Google desplaza al arrastrar el mapa,
+      // así que se posiciona con coordenadas del pane (DivPixel), no del contenedor.
+      element.style.position = 'absolute';
+      element.style.transform = 'translate(-50%, -100%)';
+
       pin.onAdd = () => { pin.getPanes()?.overlayMouseTarget?.appendChild(element); };
       pin.draw = () => {
-        const point = pin.getProjection()?.fromLatLngToContainerPixel(job.position);
+        const point = pin.getProjection()?.fromLatLngToDivPixel(position);
         if (!point) return;
-        element.style.transform = `translate(${point.x}px, ${point.y}px) translate(-50%, -100%)`;
+        element.style.left = `${point.x}px`;
+        element.style.top = `${point.y}px`;
       };
       pin.onRemove = () => { element.remove(); };
       pin.setMap(current);
       return pin;
     });
-    if (visible.length === 1 && visible[0]) { current.setCenter(visible[0].position); current.setZoom(14); }
-    else if (visible.length > 1) {
+
+    if (located.length === 1 && located[0]) {
+      current.setCenter(located[0].latLng);
+      current.setZoom(14);
+    } else if (located.length > 1) {
       const bounds = new google.maps.LatLngBounds();
-      visible.forEach((job) => bounds.extend(job.position));
+      located.forEach(({ latLng }) => bounds.extend(latLng));
       current.fitBounds(bounds, { top: 100, bottom: 200, left: 45, right: 45 });
     }
-    return () => pins.forEach((pin) => pin.setMap(null));
-  }, [jobs, search, ready]);
+
+    // Si la proyección no estaba lista en el primer draw, se reposiciona al quedar el mapa quieto.
+    const idle = google.maps.event.addListenerOnce(current, 'idle', () => pins.forEach((pin) => pin.draw()));
+
+    return () => {
+      idle.remove();
+      pins.forEach((pin) => pin.setMap(null));
+    };
+  }, [visible, ready]);
 
   function locate() {
     if (!navigator.geolocation) { setNotice('Este dispositivo no permite obtener tu ubicación.'); return; }
@@ -96,7 +132,12 @@ export function RadarScreen({ jobs, search, onSearch }: { jobs: RadarJob[]; sear
         <DialogTitle>Ofertas en el Radar</DialogTitle>
         <DialogDescription>Ofertas con ubicación publicada.</DialogDescription>
         <Input aria-label="Buscar ofertas en Radar" placeholder="Puesto, empresa o ubicación" value={search} onChange={(event) => onSearch(event.target.value)} />
-        <div className="radar-results">{visible.map((job) => <Button key={job.id} variant="ghost" className="radar-result" onClick={() => { setSelected(job); setOpen(false); map.current?.panTo(job.position); }}><span className="location-pin" aria-hidden="true">📍</span><span>{job.titulo || 'Oferta de empleo'}<small>{job.ubicacion || job.ciudad || 'Uruguay'}</small></span><ChevronRight /></Button>)}</div>
+        <div className="radar-results">{visible.map((job) => <Button key={job.id} variant="ghost" className="radar-result" onClick={() => {
+          setSelected(job);
+          setOpen(false);
+          const latLng = toLatLng(job.position as { lat: unknown; lng: unknown });
+          if (latLng) map.current?.panTo(latLng);
+        }}><span className="location-pin" aria-hidden="true">📍</span><span>{job.titulo || 'Oferta de empleo'}<small>{job.ubicacion || job.ciudad || 'Uruguay'}</small></span><ChevronRight /></Button>)}</div>
         {!visible.length && <p className="text-sm text-muted-foreground">No hay ofertas para esta búsqueda.</p>}
       </DialogContent>
     </Dialog>
